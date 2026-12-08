@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jeopardy – Trenerfesten</title>
+<meta name="claude:search" content="Et Jeopardy-inspirert quizspill for fest, med 50 kategorier om alt mulig (geografi, historie, film, musikk, sport, natur og mer) og fem spørsmål i hver, poeng fra 1 til 5. Et lykkehjul trekker seks kategorier til brettet. Storskjerm-visning, programleder-visning som viser svaret bare for programlederen, fasit-liste for mobil, og 1 til 15 lag. Blått spillbrett med gule tall og egen tenkemusikk.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1680">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: festlig gameshow-kveld, stort og lesbart på storskjerm
+   IDEA: det klassiske blå TV-quizbrettet med gule poengtall, pluss et lykkehjul som trekker kategoriene
+   PICTURE: selve brettet, 6 x 5 ruter; hjulet fyller skjermen når det snurrer
+   COLOUR and TYPE: dyp koboltblå, gull-gul aksent, hvit tekst; Anton for tall/titler, Barlow for tekst
+   LAYOUT: tittel og visningsvalg øverst, brett, lagpoeng under; spørsmål og hjul som fullskjerm-kort */
+:root{color-scheme:dark;--bg:#060a3a;--tile:#0b1fa8;--gold:#ffcc2e;--ink:#fff;--mut:#aab3ff;--line:#02052a;--ok:#3ddc84}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at top,#132086,var(--bg) 70%);color:var(--ink);font:17px/1.45 Barlow,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+button,select{font:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px max(3vw,12px) 8px}
+h1{font:400 clamp(30px,5vw,52px)/1.05 Anton,sans-serif;margin:0;color:var(--gold);letter-spacing:.02em;text-shadow:0 3px 0 #000}
+h1 small{display:block;font:600 15px Barlow,sans-serif;color:var(--mut);letter-spacing:0;text-shadow:none}
+h1{display:flex;align-items:center;gap:14px}h1 .logo{width:clamp(52px,7vw,84px);height:auto;flex:none;filter:drop-shadow(0 3px 0 #000)}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:44px;padding:8px 14px;border-radius:10px;border:2px solid #2a3bd0;background:#0d1a7a;color:#fff;font-weight:600}
+.btn:hover{background:#15249a}
+.btn.on{border-color:var(--gold);color:var(--gold)}
+.modes{display:flex;border:2px solid #2a3bd0;border-radius:10px;overflow:hidden}
+.modes button{min-height:44px;padding:8px 12px;border:0;background:#0d1a7a;color:#fff;font-weight:600}
+.modes button.on{background:var(--gold);color:#0b1680}
+.info{margin:4px max(3vw,12px) 0;padding:10px 14px;border-radius:10px;background:#0d1a7a;border:2px dashed var(--gold);font-size:16px}
+.info b{color:var(--gold)}
+.lyd{background:var(--gold);color:#0b1680;border:0;font-weight:700;width:calc(100% - 2*max(3vw,12px));margin:4px max(3vw,12px) 0;min-height:44px;border-radius:10px}
+.spinbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px max(3vw,12px) 0}
+.spinbtn{min-height:52px;padding:10px 22px;border-radius:12px;border:0;background:var(--gold);color:#0b1680;font:400 22px Anton,sans-serif;letter-spacing:.04em;box-shadow:0 4px 0 #b88a00}
+.spinbtn:active{transform:translateY(2px);box-shadow:0 2px 0 #b88a00}
+.spininfo{color:var(--mut);font-weight:600}
+</style>
+<header>
+  <h1><img class="logo" src="logo.png" alt="Andebu IL"><span>JEOPARDY<small>Trener- og laglederfest · Andebu Fotball</small></span></h1>
+  <div class="tools">
+    <div class="modes" role="group" aria-label="Visning">
+      <button data-m="tv">Storskjerm</button><button data-m="vert">Programleder</button><button data-m="fasit">Fasit</button>
+    </div>
+    <button class="btn on" id="musBtn">♪ Musikk: på</button>
+    <button class="btn" id="resetBtn">Nytt spill</button>
+  </div>
+</header>
+<button class="lyd" id="lydBtn" hidden>🔊 Klikk her én gang for å slå på lyden på storskjermen</button>
+<div class="info" id="vertInfo" hidden><b>Programleder-visning.</b> Svaret vises bare her. Åpne samme lenke i et annet vindu, dra det over på TV-en og velg <b>Storskjerm</b>. Snurr hjulet og klikk rutene her, så følger TV-en etter. <button class="btn" id="openTv" style="margin-left:8px">Åpne storskjerm-vindu</button></div>
+<div class="spinbar" id="spinbar"><button class="spinbtn" id="spinBtn">SNURR HJULET</button><span class="spininfo" id="spinInfo"></span></div>
+
+<style>
+.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:6px;background:var(--line);margin:8px max(3vw,12px);border-radius:12px;box-shadow:0 20px 50px #0008}
+.cat{background:var(--tile);display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 6px;min-height:clamp(64px,10vh,96px);font:400 clamp(13px,1.7vw,22px)/1.1 Anton,sans-serif;text-transform:uppercase;letter-spacing:.03em;border-radius:6px;text-shadow:0 2px 0 #000}
+.cat.empty{color:#4a5ad8;font-size:clamp(28px,4vw,48px)}
+.tile{background:linear-gradient(#1226c4,var(--tile));border:0;border-radius:6px;min-height:clamp(60px,11vh,110px);color:var(--gold);font:400 clamp(28px,5vw,64px)/1 Anton,sans-serif;text-shadow:0 3px 0 #000;transition:transform .12s}
+.tile:hover{transform:scale(1.04)}
+.tile.used,.tile.off{background:#0a1260;color:transparent;text-shadow:none;cursor:default;transform:none}
+.tile.off{background:#0b1470;color:#26338f}
+@media(max-width:600px){.board{gap:3px;padding:3px;margin:8px 6px}.cat{font-size:11px;padding:6px 2px}}
+</style>
+<div class="board" id="board"></div>
+
+<style>
+.lagvalg{display:flex;align-items:center;gap:10px;padding:12px max(3vw,12px) 0;font-weight:700;font-size:18px}
+.lagvalg select{min-height:44px;font:700 17px Barlow,sans-serif;padding:6px 12px;border-radius:10px;border:2px solid var(--gold);background:#0d1a7a;color:#fff}
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:10px max(3vw,12px) 30px}
+.team{background:#0d1a7a;border:2px solid #2a3bd0;border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.team input{background:transparent;border:0;border-bottom:1px dashed #4757e0;color:#fff;font:700 17px Barlow,sans-serif;padding:4px 0}
+.score{font:400 40px/1 Anton,sans-serif;color:var(--gold)}
+.row{display:flex;gap:6px;align-items:center}
+.sm{min-width:44px;min-height:44px;border-radius:8px;border:0;background:#1b2bb8;color:#fff;font-weight:700}
+.hint{color:var(--mut);font-size:14px;padding:0 max(3vw,12px) 24px}
+</style>
+<div id="spill">
+  <div class="lagvalg"><label for="antall">Antall lag:</label><select id="antall"></select></div>
+  <div class="teams" id="teams"></div>
+  <p class="hint">Snurr hjulet for å trekke en kategori om gangen. Klikk en rute → spørsmål. Klikk igjen (eller mellomrom) → svar. Gi poeng til laget som svarte riktig. Når brettet er ferdig, snurrer du 6 nye kategorier – poengene står.</p>
+</div>
+
+<style>
+.fasit{padding:8px max(3vw,12px) 40px;max-width:900px}
+.fasit h2{font:400 26px/1.1 Anton,sans-serif;color:var(--gold);margin:22px 0 8px;letter-spacing:.03em;text-transform:uppercase}
+.fq{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;padding:10px 0;border-bottom:1px solid #26339a}
+.fq .p{font:400 28px/1 Anton,sans-serif;color:var(--gold);grid-row:span 2}
+.fq .a{font-weight:700;color:var(--ok)}
+.fq.used{opacity:.4}
+.fq.used .q2::after{content:" ✓ brukt";color:var(--mut);font-size:14px}
+.tom{color:var(--mut);margin-top:16px}
+</style>
+<section class="fasit" id="fasit" hidden>
+  <div class="row" style="flex-wrap:wrap">
+    <button class="btn" id="fasitAlle">Vis alle 50 kategorier</button>
+    <button class="btn" id="copyBtn">Kopier fasit</button><span id="copyMsg" style="color:var(--mut)"></span>
+  </div>
+  <div id="fasitList"></div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;background:radial-gradient(circle,#1430d0,#060a5a);display:none;flex-direction:column;align-items:center;justify-content:center;padding:4vh 6vw;text-align:center;cursor:pointer;z-index:5;overflow-y:auto}
+.ov.show{display:flex;animation:pop .25s ease-out}
+.ov.host{cursor:default}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.meta{font:400 clamp(16px,2.4vw,28px) Anton,sans-serif;color:var(--gold);letter-spacing:.05em;text-transform:uppercase}
+.q{font:700 clamp(26px,4.6vw,60px)/1.15 Barlow,sans-serif;max-width:1100px;margin:3vh 0;text-wrap:balance;text-shadow:0 3px 0 #000a}
+.host .q{font-size:clamp(22px,3vw,38px)}
+.ans{font:400 clamp(30px,5.4vw,72px)/1.1 Anton,sans-serif;color:var(--gold);text-shadow:0 3px 0 #000;min-height:1.2em;text-wrap:balance}
+.ans:empty::after{content:"Klikk for å vise svaret";font:600 clamp(15px,1.8vw,20px) Barlow,sans-serif;color:var(--mut);text-shadow:none}
+.secret{border:3px dashed var(--ok);border-radius:14px;padding:12px 20px;max-width:900px}
+.secret small{display:block;font:700 14px Barlow,sans-serif;color:var(--ok);text-shadow:none;letter-spacing:.04em}
+.status{margin-top:10px;font-weight:700;color:var(--mut)}
+.award{display:none;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:3vh;cursor:default}
+.award.show{display:flex}
+.award button{min-height:48px;padding:8px 16px;border-radius:10px;border:2px solid var(--gold);background:#0b1680;color:#fff;font-weight:700}
+.award button.got{background:var(--gold);color:#0b1680}
+.award .back{border-color:#fff}
+.award .reveal{background:var(--ok);border-color:var(--ok);color:#03261a;min-width:min(360px,100%);font-size:19px}
+</style>
+<div class="ov" id="ov">
+  <div class="meta" id="meta"></div>
+  <div class="q" id="q"></div>
+  <div class="ans" id="ans"></div>
+  <div class="status" id="status"></div>
+  <div class="award" id="award"></div>
+</div>
+
+<style>
+.wov{position:fixed;inset:0;z-index:6;background:radial-gradient(circle,#1430d0,#03063a);display:none;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:3vh 4vw}
+.wov.show{display:flex}
+.wheelbox{position:relative;width:min(78vmin,700px);aspect-ratio:1}
+.wheelbox canvas{width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 10px #ffcc2e,0 0 0 16px #0b1680,0 25px 60px #000a}
+.pointer{position:absolute;left:50%;top:-22px;transform:translateX(-50%);width:0;height:0;border-left:22px solid transparent;border-right:22px solid transparent;border-top:44px solid #fff;filter:drop-shadow(0 4px 2px #0008);z-index:2}
+.hub{position:absolute;inset:42%;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffcc2e 45%,#b88a00);box-shadow:0 4px 12px #0009;display:grid;place-items:center;font:400 clamp(14px,2.4vmin,22px) Anton,sans-serif;color:#0b1680}
+.wres{font:400 clamp(30px,6vw,76px)/1.05 Anton,sans-serif;color:var(--gold);text-shadow:0 4px 0 #000;min-height:1.1em;text-align:center;text-transform:uppercase;text-wrap:balance}
+.wres.pop{animation:pop .35s ease-out}
+.wsub{color:var(--mut);font-weight:700;min-height:1.4em}
+.wov .btn{border-color:var(--gold)}
+</style>
+<div class="wov" id="wov">
+  <div class="wheelbox"><div class="pointer"></div><canvas id="wheel" width="900" height="900"></canvas><div class="hub">SNURR</div></div>
+  <div class="wres" id="wres"></div>
+  <div class="wsub" id="wsub"></div>
+  <button class="btn" id="wClose" hidden>Til brettet</button>
+</div>
+
+<script>
+{
+/* ====== 50 KATEGORIER – 5 spørsmål hver, fra 1 (lett) til 5 (vanskelig) ====== */
+const CATS=[
+ ["Fotballregler",[["Hvor mange spillere har hvert lag på banen i 11er-fotball, keeper inkludert?","11"],["Hvor mange meter er straffemerket fra mållinja?","11 meter"],["Hvilken farge har kortet som betyr utvisning?","Rødt"],["Hvor langt unna ballen må motspillerne stå ved frispark?","9,15 meter (10 yards)"],["Hvor mange sekunder kan keeperen maksimalt holde ballen i hendene før motstanderen får hjørnespark (regel fra 2025)?","8 sekunder"]]],
+ ["Norsk fotball",[["Hvilket lag spiller hjemmekampene sine på Aspmyra?","Bodø/Glimt"],["Hva heter den øverste divisjonen for herrer i Norge?","Eliteserien"],["Hvilket år var Norge med i VM for herrer for siste gang før 2026?","1998 (i Frankrike)"],["Hvem var landslagssjef da Norge spilte VM i 1994 og 1998?","Egil «Drillo» Olsen"],["Hvor mange seriegull har Rosenborg vunnet?","26"]]],
+ ["Verdensfotball",[["Hvilket land vant VM i Qatar i 2022?","Argentina"],["Hvilken klubb har Erling Braut Haaland spilt for i England?","Manchester City"],["Hvilket land arrangerte VM 2026 sammen med USA og Mexico?","Canada"],["Hvem har vunnet flest Ballon d'Or-priser?","Lionel Messi (8)"],["Hvilket land vant det aller første fotball-VM i 1930?","Uruguay"]]],
+ ["Musikk",[["Hvilket norsk band laget «Take On Me»?","a-ha"],["Hvilket band står bak «We Are the Champions»?","Queen"],["Hvilken sang synger Liverpool-supporterne før hver hjemmekamp?","«You'll Never Walk Alone»"],["Hvilket år vant Alexander Rybak Eurovision med «Fairytale»?","2009"],["Hvor mange ganger har Norge vunnet Eurovision Song Contest?","3 ganger (1985, 1995 og 2009)"]]],
+ ["Trenerlivet",[["Hvilken ballstørrelse brukes i fotball for voksne?","Størrelse 5"],["Hvilken spillform spiller 10- og 11-åringer i NFF sin barnefotball?","7er-fotball"],["Fra hvilken alder spiller man 11er-fotball i NFF sin modell?","13 år"],["Opp til hvilken alder publiseres det ikke tabeller i barnefotballen?","12 år"],["Hva heter NFF sitt første trenerkurs for barne- og ungdomstrenere?","Grasrottreneren"]]],
+ ["Fotball og Andebu",[["Hvor mange minutter varer en vanlig fotballkamp for voksne, uten tilleggstid?","90 minutter"],["Hvilken kommune hører Andebu til i dag?","Sandefjord"],["Hvilket fylke ligger Andebu i?","Vestfold"],["Hvor bredt er et fullstort fotballmål (innvendig mål)?","7,32 meter"],["Hvor høyt er et fullstort fotballmål?","2,44 meter"]]],
+ ["Norges geografi",[["Hva er Norges hovedstad?","Oslo"],["Hva heter Norges lengste elv?","Glomma"],["Hva heter Norges høyeste fjell?","Galdhøpiggen"],["Hva heter Norges største innsjø?","Mjøsa"],["Hvor mange meter over havet er Galdhøpiggen?","2469 meter"]]],
+ ["Hovedsteder",[["Hva er hovedstaden i Sverige?","Stockholm"],["Hva er hovedstaden i Spania?","Madrid"],["Hva er hovedstaden i Canada?","Ottawa"],["Hva er hovedstaden i Tyrkia?","Ankara"],["Hva er hovedstaden i Kasakhstan?","Astana"]]],
+ ["Historie",[["Hvem var den første mannen på månen?","Neil Armstrong"],["Hvilket år ble Norges grunnlov vedtatt?","1814"],["Hvilket år falt Berlinmuren?","1989"],["Hvilket år ble unionen mellom Norge og Sverige oppløst?","1905"],["Hvem var Romerrikets første keiser?","Augustus"]]],
+ ["Vitenskap",[["Hva er H₂O?","Vann"],["Hvor mange planeter er det i solsystemet vårt?","8"],["Ved hvor mange grader koker vann ved havnivå?","100 °C"],["Hvem utviklet relativitetsteorien?","Albert Einstein"],["Omtrent hvor fort går lyset?","Ca. 300 000 km i sekundet"]]],
+ ["Kroppen",[["Hva er kroppens største organ?","Huden"],["Hvor mange tenner har en voksen normalt, med visdomstenner?","32"],["Omtrent hvor mange knokler har et voksent menneske?","206"],["Hva heter den minste knokkelen i kroppen?","Stigbøylen (i øret)"],["Hvilken blodtype kalles «universalgiver»?","0 negativ (0−)"]]],
+ ["Dyr",[["Hva er verdens største dyr?","Blåhvalen"],["Hvor mange bein har en edderkopp?","8"],["Hva er verdens raskeste landdyr?","Geparden"],["Hvor mange hjerter har en åttearmet blekksprut?","3"],["Hvilken fugl er Norges nasjonalfugl?","Fossekall"]]],
+ ["Verdensrommet",[["Hvilken planet kalles «den røde planeten»?","Mars"],["Hva er den største planeten i solsystemet?","Jupiter"],["Hva heter galaksen vi bor i?","Melkeveien"],["Omtrent hvor lang tid bruker lyset fra sola til jorda?","Ca. 8 minutter"],["Hva heter de to månene til Mars?","Fobos og Deimos"]]],
+ ["Film",[["Hva heter løveungen i «Løvenes konge»?","Simba"],["Hva heter skurken med svart maske og pustelyd i Star Wars?","Darth Vader"],["Hvilken skuespiller spilte Jack Sparrow i «Pirates of the Caribbean»?","Johnny Depp"],["Hvem regisserte filmen «Titanic» fra 1997?","James Cameron"],["Hvor mange Oscar-statuetter vant «Titanic»?","11"]]],
+ ["TV og serier",[["Hva heter faren i «The Simpsons»?","Homer"],["I hvilken by foregår «Friends»?","New York"],["Hvilken serie handler om husene Stark og Lannister?","Game of Thrones"],["Hva heter kjemilæreren som blir narkoprodusent i «Breaking Bad»?","Walter White"],["Hvilket år hadde NRK-serien «Skam» premiere?","2015"]]],
+ ["80-tallet",[["Hvilken fargerik kube ble en enorm farse på 80-tallet?","Rubiks kube"],["Hvem ga ut albumet «Thriller» i 1982?","Michael Jackson"],["Hva heter den gule figuren som spiser prikker i en labyrint?","Pac-Man"],["Hvilket år vant Bobbysocks Eurovision?","1985"],["I hvilket arkadespill fra 1981 dukket Mario opp for første gang?","Donkey Kong"]]],
+ ["90-tallet",[["Hva het det digitale kjæledyret i et lite egg som alle hadde på 90-tallet?","Tamagotchi"],["Hvilket band sang «Barbie Girl»?","Aqua"],["Hvilket år var det vinter-OL på Lillehammer?","1994"],["Hva het sauen som var det første klonede pattedyret?","Dolly"],["Hvilket år kom den første Harry Potter-boka ut?","1997"]]],
+ ["Mat og drikke",[["Hvilket land kommer pizzaen fra?","Italia"],["Hva er hovedingrediensen i guacamole?","Avokado"],["Hva heter den norske nasjonalretten med lam og kål?","Fårikål"],["Hva er hovedingrediensen i hummus?","Kikerter"],["Hvilket krydder regnes som verdens dyreste?","Safran"]]],
+ ["Språk og ord",[["Hva heter de to offisielle skriftformene av norsk?","Bokmål og nynorsk"],["Hvor mange bokstaver har det norske alfabetet?","29"],["Hva kalles et ord som leses likt forlengs og baklengs?","Et palindrom"],["Hvilket språk har flest morsmålsbrukere i verden?","Mandarin-kinesisk"],["Hvilket språk snakker flest folk i Sveits?","Tysk"]]],
+ ["Kunst",[["Hvem malte «Mona Lisa»?","Leonardo da Vinci"],["Hvem malte «Skrik»?","Edvard Munch"],["Hvilken nederlandsk maler skar av seg en del av øret?","Vincent van Gogh"],["I hvilket museum henger «Mona Lisa»?","Louvre i Paris"],["Hvem malte taket i Det sixtinske kapell?","Michelangelo"]]],
+ ["Litteratur",[["Hvem skrev bøkene om Harry Potter?","J.K. Rowling"],["Hvem skrev «Et dukkehjem»?","Henrik Ibsen"],["Hvem skrev «Ringenes herre»?","J.R.R. Tolkien"],["Hvilken norsk forfatter skrev «Sofies verden»?","Jostein Gaarder"],["Hvilken norsk forfatter fikk Nobels litteraturpris i 2023?","Jon Fosse"]]],
+ ["Norrøn og gresk mytologi",[["Hva heter tordenguden i norrøn mytologi?","Tor"],["Hvem er den øverste guden i norrøn mytologi?","Odin"],["Hva heter hammeren til Tor?","Mjølner"],["Hvem er havets gud i gresk mytologi?","Poseidon"],["Hva heter verdenstreet i norrøn mytologi?","Yggdrasil"]]],
+ ["Olympiske leker",[["Hvor mange ringer er det i OL-symbolet?","5"],["Hvilken by arrangerte sommer-OL i 2024?","Paris"],["Hvilket land arrangerte de første moderne olympiske lekene i 1896?","Hellas"],["Hvilket år var det vinter-OL i Oslo?","1952"],["Hvilken svømmer har vunnet flest OL-gull gjennom tidene?","Michael Phelps (23)"]]],
+ ["Vintersport",[["Hva heter sporten der man skyver steiner på isen og feier foran dem?","Curling"],["Hvor mange skudd skyter en skiskytter på en vanlig sprint?","10 (to serier à 5)"],["Hva heter den kjente hoppbakken i Oslo?","Holmenkollbakken"],["Hvor mange runder er 10 000 meter skøyter på en 400-metersbane?","25 runder"],["Hvilket år ble det første vinter-OL arrangert?","1924 (Chamonix)"]]],
+ ["Andre idretter",[["Hvor mange spillere har et basketballag på banen samtidig?","5"],["Hvor mange poeng gir en touchdown i amerikansk fotball?","6"],["Hva heter tennisturneringen som spilles på gress i London?","Wimbledon"],["Hvor lang er en maraton?","42,195 km"],["Hva er høyeste mulige «break» i snooker?","147"]]],
+ ["Teknologi",[["Hvilket selskap lager iPhone?","Apple"],["Hva står «www» for?","World Wide Web"],["Hvem grunnla Microsoft sammen med Paul Allen?","Bill Gates"],["Hvilket år kom den første iPhonen?","2007"],["Hva står «USB» for?","Universal Serial Bus"]]],
+ ["Oppfinnelser",[["Hvem er mest kjent for å ha laget lyspæra?","Thomas Edison"],["Hvilke brødre fløy det første motoriserte flyet i 1903?","Brødrene Wright"],["Hvem fikk patent på telefonen i 1876?","Alexander Graham Bell"],["Hvem startet boktrykkerkunsten med løse typer i Europa?","Johannes Gutenberg"],["Hvilken nordmann fant opp ostehøvelen?","Thor Bjørklund"]]],
+ ["Kjente nordmenn",[["Hvem ledet den første ekspedisjonen som nådde Sydpolen?","Roald Amundsen"],["Hvilken norsk komponist skrev «I Dovregubbens hall»?","Edvard Grieg"],["Hvem seilte flåten Kon-Tiki over Stillehavet?","Thor Heyerdahl"],["Hvem ble Norges første kvinnelige statsminister?","Gro Harlem Brundtland"],["Hvem krysset Grønland på ski i 1888?","Fridtjof Nansen"]]],
+ ["Norden",[["Hva er hovedstaden i Danmark?","København"],["Hva heter pengene i Sverige?","Svenske kroner"],["Hvilket nordisk land har flest innbyggere?","Sverige"],["Hva er hovedstaden på Island?","Reykjavík"],["Hva heter brua mellom København og Malmö?","Øresundsbroen"]]],
+ ["Flagg",[["Hvilke farger har det norske flagget?","Rødt, hvitt og blått"],["Hvilket land har en rød sirkel på hvit bunn i flagget?","Japan"],["Hvor mange stjerner har USAs flagg?","50"],["Hvilket land har det eneste nasjonalflagget som ikke er firkantet?","Nepal"],["Hvilket lands flagg regnes som det eldste som fortsatt er i bruk?","Danmark (Dannebrog)"]]],
+ ["Matematikk",[["Hva er 7 ganger 8?","56"],["Hvor mange grader er en rett vinkel?","90 grader"],["Hva er kvadratroten av 144?","12"],["Hva er summen av vinklene i en trekant?","180 grader"],["Hva er det første primtallet etter 89?","97"]]],
+ ["Kjemi",[["Hva er det kjemiske symbolet for oksygen?","O"],["Hvilket grunnstoff er nummer 1 i periodesystemet?","Hydrogen"],["Hvilken gass tar plantene opp i fotosyntesen?","Karbondioksid (CO₂)"],["Hva er det kjemiske symbolet for gull?","Au"],["Hvilket grunnstoff har symbolet K?","Kalium"]]],
+ ["Natur og vær",[["Hva heter verdens høyeste fjell?","Mount Everest"],["Hva kalles nedbør som faller som små iskuler?","Hagl"],["Hva heter verdens største varme ørken?","Sahara"],["Hva heter skalaen som måler vindstyrke?","Beauforts skala"],["Hva er verdens største ørken når kalde ørkener regnes med?","Antarktis"]]],
+ ["Biler og trafikk",[["Hvilken farge i trafikklyset betyr stopp?","Rødt"],["Hvilket land kommer bilmerket Volvo fra?","Sverige"],["Hva er fartsgrensen utenfor tettbygd strøk i Norge hvis ikke annet er skiltet?","80 km/t"],["Hvilken bilmodell er produsert i flest eksemplarer?","Toyota Corolla"],["Hvilket land har landskoden «CH» på bilene?","Sveits"]]],
+ ["Disney og tegnefilm",[["Hva heter kjæresten til Mikke Mus?","Minni Mus"],["Hva heter Donald Ducks tre nevøer på norsk?","Ole, Dole og Doffen"],["Hva heter snømannen i «Frost»?","Olaf"],["Hva var Disneys første helaftens tegnefilm (1937)?","Snøhvit og de syv dvergene"],["Hva het den kjente Mikke Mus-filmen med lyd fra 1928?","Steamboat Willie"]]],
+ ["Julen",[["Hvilken dato er julaften?","24. desember"],["Hva heter reinsdyret med rød nese?","Rudolf"],["Hvilken NRK-julekalender har Skomaker Andersen og Pinocchio?","Jul i Skomakergata"],["Hvilken by får et juletre fra Oslo hvert år som takk fra krigen?","London (Trafalgar Square)"],["Hvilket land kommer skikken med pyntet juletre fra?","Tyskland"]]],
+ ["Eventyr og barnebøker",[["Hva heter de tre bukkene som skal over brua forbi trollet?","Bukkene Bruse"],["Hvilken sterk jente bor i Villa Villekulla med en hest og en ape?","Pippi Langstrømpe"],["Hvem samlet norske folkeeventyr sammen med Jørgen Moe?","Peter Christen Asbjørnsen"],["Hvem skrev «Folk og røvere i Kardemomme by»?","Thorbjørn Egner"],["Hvem skrev «Brødrene Løvehjerte»?","Astrid Lindgren"]]],
+ ["Spill",[["Hva heter rørleggeren som er Nintendos mest kjente figur?","Mario"],["Hvor mange ruter har et sjakkbrett?","64"],["Hvilket byggespill med firkantede blokker kjøpte Microsoft i 2014?","Minecraft"],["Hvor mange brikker har hver spiller ved start i sjakk?","16"],["Hvilket år ble Magnus Carlsen verdensmester i sjakk første gang?","2013"]]],
+ ["Religion",[["Hva heter kristendommens hellige bok?","Bibelen"],["Hva heter islams hellige bok?","Koranen"],["Hvor ble Jesus født ifølge Bibelen?","Betlehem"],["Hvilken by er hellig for både jøder, kristne og muslimer?","Jerusalem"],["Hva heter hinduismens store lysfest?","Divali"]]],
+ ["Samfunn",[["Hva heter Norges nasjonalforsamling?","Stortinget"],["Hvilken dato er Norges nasjonaldag?","17. mai"],["Hvor mange representanter sitter på Stortinget?","169"],["Hvor mange fylker har Norge hatt fra 2024?","15"],["Hvilket år fikk alle norske kvinner stemmerett?","1913"]]],
+ ["Penger og økonomi",[["Hva heter valutaen i Norge?","Krone"],["Hvilken valuta bruker de fleste EU-land?","Euro"],["Hva heter valutaen i Japan?","Yen"],["Hva heter Norges sentralbank?","Norges Bank"],["Hva er det offisielle navnet på oljefondet?","Statens pensjonsfond utland"]]],
+ ["Hav og sjø",[["Hva heter verdens største hav?","Stillehavet"],["Hvilket dyr har åtte armer og kan sprute blekk?","Blekkspruten"],["Hva heter havet mellom Norge og Storbritannia?","Nordsjøen"],["Hva heter det dypeste stedet i verdenshavene?","Marianergropen"],["Omtrent hvor stor del av jordas overflate er dekket av hav?","Ca. 71 prosent"]]],
+ ["Europa",[["Hva er hovedstaden i Tyskland?","Berlin"],["Hvilket land er formet som en støvel?","Italia"],["Hva er verdens minste land?","Vatikanstaten"],["Hva heter Europas lengste elv?","Volga"],["Hva heter Europas høyeste fjell (i Kaukasus)?","Elbrus"]]],
+ ["Asia",[["Hva er hovedstaden i Japan?","Tokyo"],["Hvilket land har flest innbyggere i verden?","India"],["Hva heter byen som tidligere het Bombay?","Mumbai"],["I hvilket land ligger tempelet Angkor Wat?","Kambodsja"],["Hva er hovedstaden i Mongolia?","Ulaanbaatar"]]],
+ ["Afrika",[["I hvilket land ligger pyramidene i Giza?","Egypt"],["Hva heter Afrikas lengste elv?","Nilen"],["Hva heter Afrikas høyeste fjell?","Kilimanjaro"],["Hvilket land har flest innbyggere i Afrika?","Nigeria"],["Hvilket land har tre hovedsteder?","Sør-Afrika (Pretoria, Kapstaden og Bloemfontein)"]]],
+ ["Amerika",[["Hva heter USAs hovedstad?","Washington, D.C."],["Hvilket land har mesteparten av Amazonas-regnskogen?","Brasil"],["Hva er hovedstaden i Argentina?","Buenos Aires"],["I hvilket land ligger Machu Picchu?","Peru"],["Hva er Canadas største by?","Toronto"]]],
+ ["Rock og metal",[["Hvilket band har låta «Enter Sandman»?","Metallica"],["Hvem er kjent som «Prince of Darkness» og var vokalist i Black Sabbath?","Ozzy Osbourne"],["Hvilket australsk band har gitaristen Angus Young?","AC/DC"],["Hvilket band ga ut albumet «The Number of the Beast»?","Iron Maiden"],["Hvilket norsk black metal-band ga ut «Anthems to the Welkin at Dusk»?","Emperor"]]],
+ ["Norsk musikk",[["Hvilken duo fra Bergen laget «What Does the Fox Say?»","Ylvis"],["Hvilken norsk produsent laget hiten «Faded»?","Alan Walker"],["Hvem vant Eurovision for Norge i 1995 med «Nocturne»?","Secret Garden"],["Hva heter den norske DJ-en som egentlig heter Kyrre Gørvell-Dahll?","Kygo"],["Hvem er vokalisten i DumDum Boys?","Prepple Houmb"]]],
+ ["Ordtak og uttrykk",[["Fullfør: «Borte bra, men hjemme ...»","... best"],["Fullfør: «Den som venter på noe godt, venter ikke ...»","... forgjeves"],["Hva betyr det å «ha en finger med i spillet»?","Å være involvert i noe"],["Fullfør: «Bedre føre var enn ...»","... etter snar"],["Hva betyr det å «skjære alle over én kam»?","Å behandle alle likt uten å se forskjell på dem"]]],
+ ["Forkortelser",[["Hva står NRK for?","Norsk rikskringkasting"],["Hva står NFF for?","Norges Fotballforbund"],["Hva står FN for?","De forente nasjoner"],["Hva står NATO for på engelsk?","North Atlantic Treaty Organization"],["Hva står «laser» for på engelsk?","Light Amplification by Stimulated Emission of Radiation"]]]
+];
+const $=id=>document.getElementById(id);
+const KEY='jeopardy-trenerfest-v2';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MODES=['tv','vert','fasit'];
+let mode='tv',fasitAlle=false;
+let st={v:0,used:{},cur:null,cols:[null,null,null,null,null,null],played:[],spin:null,
+  teams:[{n:"Lag 1",s:0},{n:"Lag 2",s:0},{n:"Lag 3",s:0},{n:"Lag 4",s:0}]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.teams&&s.cols)st=Object.assign(st,s)}catch(e){}
+let lastSpin=st.spin?st.spin.id:0;
+const catOf=col=>st.cols[col]==null?null:CATS[st.cols[col]];
+
+/* --- synk mellom vinduer i samme nettleser --- */
+let bc=null;
+try{bc=new BroadcastChannel('jeopardy-trenerfest');bc.onmessage=e=>receive(e.data)}catch(e){}
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)receive(e.newValue)});
+function publish(){
+  st.v=Date.now();const j=JSON.stringify(st);
+  try{localStorage.setItem(KEY,j)}catch(e){}
+  try{bc&&bc.postMessage(j)}catch(e){}
+}
+function receive(j){
+  let n;try{n=JSON.parse(j)}catch(e){return}
+  if(!n||!n.teams||!n.cols||n.v<=st.v)return;
+  const prev=st.cur&&{...st.cur};st=n;music(prev,st.cur);render(true);checkSpin();
+}
+function act(fn){
+  const prev=st.cur&&{...st.cur};fn();
+  if(st.cur)st.cur={...st.cur,got:{...(st.cur.got||{})}};
+  music(prev,st.cur);render();publish();checkSpin();
+}
+
+/* --- tegning --- */
+function drawBoard(){
+  let h=st.cols.map((c,i)=>c==null?`<div class="cat empty">?</div>`:`<div class="cat">${esc(CATS[c][0])}</div>`).join('');
+  for(let p=1;p<=5;p++)h+=st.cols.map((c,i)=>{const k=i+'-'+p,u=st.used[k];
+    if(c==null)return `<button class="tile off" disabled aria-label="Ikke trukket ennå">${p}</button>`;
+    return `<button class="tile${u?' used':''}" data-k="${k}" ${u?'aria-disabled="true"':''} aria-label="${esc(CATS[c][0])} for ${p} poeng">${p}</button>`}).join('');
+  $('board').innerHTML=h;
+  const left=st.cols.filter(c=>c==null).length,doneAll=left===0&&Object.keys(st.used).length>=30;
+  const b=$('spinBtn');b.hidden=!left&&!doneAll;
+  if(left){b.textContent=`SNURR HJULET (${7-left}/6)`;b.dataset.act='spin';$('spinInfo').textContent=`${pool().length} kategorier igjen i hjulet`}
+  else{b.textContent='NY RUNDE – SNURR 6 NYE';b.dataset.act='new';
+    $('spinInfo').textContent=doneAll?'Brettet er ferdig! Poengene står.':'Alle 6 kategorier er trukket. Lykke til!'}
+}
+function drawTeams(remote){
+  const a=document.activeElement;
+  if(remote&&a&&a.tagName==='INPUT'&&$('teams').contains(a)){
+    document.querySelectorAll('#teams .score').forEach((el,i)=>{if(st.teams[i])el.textContent=st.teams[i].s});return;
+  }
+  $('teams').innerHTML=st.teams.map((t,i)=>`<div class="team"><input value="${esc(t.n)}" data-i="${i}" aria-label="Lagnavn"><div class="row"><span class="score">${t.s}</span><span style="flex:1"></span><button class="sm" data-i="${i}" data-d="-1">−1</button><button class="sm" data-i="${i}" data-d="1">+1</button></div></div>`).join('');
+  $('antall').value=st.teams.length;
+}
+function fasitHTML(list){
+  return list.map(([ci,col])=>`<h2>${esc(CATS[ci][0])}</h2>`+CATS[ci][1].map((x,j)=>
+    `<div class="fq${col!=null&&st.used[col+'-'+(j+1)]?' used':''}"><span class="p">${j+1}</span><span class="q2">${esc(x[0])}</span><span class="a">${esc(x[1])}</span></div>`).join('')).join('');
+}
+function fasitList(){
+  return fasitAlle?CATS.map((_,i)=>[i,st.cols.indexOf(i)<0?null:st.cols.indexOf(i)])
+    :st.cols.map((c,i)=>[c,i]).filter(x=>x[0]!=null);
+}
+function drawFasit(){
+  const l=fasitList();
+  $('fasitAlle').textContent=fasitAlle?'Vis bare kategoriene på brettet':'Vis alle 50 kategorier';
+  $('fasitList').innerHTML=l.length?fasitHTML(l):'<p class="tom">Ingen kategorier er trukket ennå. Snurr hjulet, så dukker fasiten opp her.</p>';
+}
+function drawOverlay(){
+  const ov=$('ov'),c=st.cur;
+  if(!c||mode==='fasit'){ov.classList.remove('show');return}
+  const [col,p]=c.k.split('-').map(Number),cat=catOf(col);
+  if(!cat){ov.classList.remove('show');return}
+  const host=mode==='vert',got=c.got||{};
+  ov.classList.toggle('host',host);
+  $('meta').textContent=`${cat[0]} · ${p} poeng`;
+  $('q').textContent=cat[1][p-1][0];
+  const svar=cat[1][p-1][1],ans=$('ans');
+  if(host){ans.className='ans secret';ans.innerHTML=`<small>SVAR – BARE DU SER DETTE</small>${esc(svar)}`;
+    $('status').textContent=c.step===2?'Svaret vises nå på storskjermen.':'Storskjermen viser bare spørsmålet.'}
+  else{ans.className='ans';ans.textContent=c.step===2?svar:'';$('status').textContent=''}
+  const aw=$('award');
+  aw.innerHTML=(host&&c.step===1?`<button class="reveal" data-reveal="1">Vis svar på storskjermen</button><span style="flex-basis:100%"></span>`:'')
+    +st.teams.map((t,i)=>`<button data-i="${i}" class="${got[i]?'got':''}">${esc(t.n)} +${p}</button>`).join('')
+    +`<button class="back" data-back="1">Tilbake til brettet</button>`;
+  aw.classList.toggle('show',host||c.step===2);
+  ov.classList.add('show');
+}
+function render(remote){
+  const f=mode==='fasit';
+  $('board').hidden=f;$('spill').hidden=f;$('spinbar').hidden=f;$('fasit').hidden=!f;
+  $('vertInfo').hidden=mode!=='vert';
+  $('musBtn').hidden=mode!=='tv';
+  $('lydBtn').hidden=!(mode==='tv'&&musOn&&!Music.ready());
+  document.querySelectorAll('.modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  drawBoard();drawTeams(remote);drawFasit();drawOverlay();
+}
+
+/* --- lykkehjulet --- */
+function pool(){
+  const out=CATS.map((_,i)=>i).filter(i=>!st.cols.includes(i)&&!st.played.includes(i));
+  return out.length?out:CATS.map((_,i)=>i).filter(i=>!st.cols.includes(i));
+}
+function doSpin(){
+  if(spinning)return;
+  const col=st.cols.indexOf(null);if(col<0)return;
+  let pl=pool();
+  if(!CATS.some((_,i)=>!st.cols.includes(i)&&!st.played.includes(i)))st.played=[];
+  pl=pool();
+  const pick=Math.floor(Math.random()*pl.length);
+  act(()=>{st.spin={id:Date.now(),pool:pl,pick,col,jit:Math.random()};st.cols[col]=pl[pick]});
+}
+function newBoard(){
+  act(()=>{st.played=[...new Set([...st.played,...st.cols.filter(c=>c!=null)])];st.cols=[null,null,null,null,null,null];st.used={};st.cur=null});
+}
+const COLS=['#1226c4','#ffcc2e','#0b1680','#e64545','#1a8f5a','#7b3fd1','#ff8a1f','#0f9fd6'];
+function drawWheel(pl,rot){
+  const cv=$('wheel'),x=cv.getContext('2d'),W=cv.width,R=W/2-4,n=pl.length,a=2*Math.PI/n;
+  x.clearRect(0,0,W,W);x.save();x.translate(W/2,W/2);x.rotate(rot);
+  const fs=Math.max(11,Math.min(30,Math.floor(R*a*0.55)));
+  for(let i=0;i<n;i++){
+    const s=-Math.PI/2+i*a,col=COLS[i%COLS.length];
+    x.beginPath();x.moveTo(0,0);x.arc(0,0,R,s,s+a);x.closePath();x.fillStyle=col;x.fill();
+    x.strokeStyle='#02052a';x.lineWidth=2;x.stroke();
+    x.save();x.rotate(s+a/2);x.textAlign='right';x.textBaseline='middle';
+    x.fillStyle=(col==='#ffcc2e'||col==='#ff8a1f')?'#0b1680':'#fff';
+    x.font=`600 ${fs}px Barlow, sans-serif`;
+    let t=CATS[pl[i]][0];if(t.length>22)t=t.slice(0,21)+'…';
+    x.fillText(t,R-14,0);x.restore();
+  }
+  x.restore();
+}
+let spinning=false,wTimer=0;
+function checkSpin(){
+  const s=st.spin;if(!s||s.id===lastSpin||mode==='fasit')return;
+  lastSpin=s.id;animateSpin(s);
+}
+function animateSpin(s){
+  spinning=true;clearTimeout(wTimer);
+  const n=s.pool.length,a=2*Math.PI/n,c=(s.pick+.5+(s.jit-.5)*.6)*a,target=6*2*Math.PI-c,D=5200,t0=performance.now();
+  $('wov').classList.add('show');$('wres').textContent='';$('wres').classList.remove('pop');$('wClose').hidden=true;
+  $('wsub').textContent=`Kategori ${s.col+1} av 6`;
+  let lastSlice=-1;
+  const frame=now=>{
+    const t=Math.min(1,(now-t0)/D),e=1-Math.pow(1-t,4),rot=target*e;
+    drawWheel(s.pool,rot);
+    const sl=Math.floor((((-rot)%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/a);
+    if(sl!==lastSlice){lastSlice=sl;if(mode==='tv'&&musOn)Music.tick()}
+    if(t<1)requestAnimationFrame(frame);
+    else{
+      spinning=false;$('wres').textContent=CATS[s.pool[s.pick]][0];
+      void $('wres').offsetWidth;$('wres').classList.add('pop');$('wClose').hidden=false;
+      if(mode==='tv'&&musOn)Music.fanfare();
+      wTimer=setTimeout(closeWheel,3500);
+    }
+  };
+  requestAnimationFrame(frame);
+}
+function closeWheel(){clearTimeout(wTimer);if(!spinning)$('wov').classList.remove('show')}
+$('wClose').addEventListener('click',closeWheel);
+$('spinBtn').addEventListener('click',()=>{if($('spinBtn').dataset.act==='new')newBoard();else doSpin()});
+
+/* --- handlinger --- */
+const open=k=>act(()=>{st.cur={k,step:1,got:{}}});
+const reveal=()=>act(()=>{if(st.cur)st.cur.step=2});
+const close=()=>act(()=>{if(st.cur)st.used[st.cur.k]=1;st.cur=null});
+
+$('board').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b&&!b.disabled&&!b.classList.contains('used'))open(b.dataset.k)});
+$('ov').addEventListener('click',e=>{
+  const b=e.target.closest('.award button');
+  if(b){
+    if(b.dataset.back)return close();
+    if(b.dataset.reveal)return reveal();
+    const i=+b.dataset.i,p=+st.cur.k.split('-')[1];
+    return act(()=>{const g=st.cur.got||{};if(g[i]){delete g[i];st.teams[i].s-=p}else{g[i]=1;st.teams[i].s+=p}st.cur.got=g});
+  }
+  if(e.target.closest('.award'))return;
+  if(mode==='tv'&&st.cur&&st.cur.step===1)reveal();
+});
+$('teams').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!b.dataset.d)return;
+  act(()=>{st.teams[+b.dataset.i].s+=+b.dataset.d});
+});
+$('teams').addEventListener('input',e=>{if(e.target.dataset.i!=null){st.teams[+e.target.dataset.i].n=e.target.value;publish()}});
+$('teams').addEventListener('change',()=>render());
+$('antall').innerHTML=Array.from({length:15},(_,i)=>`<option value="${i+1}">${i+1} lag</option>`).join('');
+$('antall').addEventListener('change',e=>act(()=>{
+  const n=Math.max(1,Math.min(15,+e.target.value));
+  while(st.teams.length<n)st.teams.push({n:'Lag '+(st.teams.length+1),s:0});
+  st.teams.length=n;
+}));
+document.addEventListener('keydown',e=>{
+  if(!st.cur||mode==='fasit'||e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if((e.key===' '||e.key==='Enter'||e.key==='ArrowRight')&&st.cur.step===1){e.preventDefault();reveal()}
+  else if(e.key==='Escape'||(st.cur.step===2&&e.key==='ArrowRight'))close();
+});
+let resetArm=0;
+$('resetBtn').addEventListener('click',()=>{
+  const b=$('resetBtn');
+  if(!resetArm){resetArm=1;b.textContent='Sikker? Klikk igjen';setTimeout(()=>{resetArm=0;b.textContent='Nytt spill'},3000);return}
+  resetArm=0;b.textContent='Nytt spill';
+  act(()=>{st.used={};st.cur=null;st.cols=[null,null,null,null,null,null];st.played=[];st.teams.forEach(t=>t.s=0)});
+});
+function setMode(m){mode=MODES.includes(m)?m:'tv';if(mode!=='tv')Music.stop();if(mode==='fasit')$('wov').classList.remove('show');render()}
+document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.m==='tv'?'':b.dataset.m;setMode(b.dataset.m)}));
+addEventListener('hashchange',()=>setMode(location.hash.slice(1)));
+$('fasitAlle').addEventListener('click',()=>{fasitAlle=!fasitAlle;drawFasit()});
+$('copyBtn').addEventListener('click',()=>{
+  const t=fasitList().map(([ci])=>CATS[ci][0].toUpperCase()+'\n'+CATS[ci][1].map((x,j)=>`${j+1} poeng: ${x[0]}\n   Svar: ${x[1]}`).join('\n')).join('\n\n');
+  if(!t){$('copyMsg').textContent='Ingenting å kopiere ennå.';return}
+  navigator.clipboard.writeText(t).then(()=>$('copyMsg').textContent='Kopiert! Lim inn i Word eller notater og skriv ut.',()=>$('copyMsg').textContent='Kunne ikke kopiere her – ta skjermbilde i stedet.');
+});
+let musOn=true;
+try{musOn=localStorage.getItem(KEY+'-mus')!=='0'}catch(e){}
+const musTxt=()=>{$('musBtn').textContent='♪ Musikk: '+(musOn?'på':'av');$('musBtn').classList.toggle('on',musOn)};
+$('musBtn').addEventListener('click',()=>{musOn=!musOn;try{localStorage.setItem(KEY+'-mus',musOn?'1':'0')}catch(e){}musTxt();if(!musOn)Music.stop();render()});
+$('lydBtn').addEventListener('click',()=>{Music.unlock();render()});
+
+/* --- musikk (spilles bare i storskjerm-vinduet) --- */
+function music(prev,cur){
+  if(mode!=='tv')return;
+  if(!cur){Music.stop();return}
+  if(cur.step===1&&(!prev||prev.k!==cur.k)){if(musOn)Music.start()}
+  else if(cur.step===2&&prev&&prev.k===cur.k&&prev.step===1){Music.stop();if(musOn)Music.ding()}
+}
+/* Egen, original tenkemusikk laget med Web Audio (ca. 30 sek) */
+const Music=(()=>{
+  let ctx,nodes=[];
+  const f=n=>440*2**((n-69)/12);
+  const mel=[72,76,79,76,74,77,81,77, 76,79,84,79,77,74,71,0, 72,76,79,76,74,77,81,83, 84,79,76,74,72,0,72,0];
+  const bas=[48,48,53,53,55,55,48,48];
+  function unlock(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();const o=ctx.createOscillator(),g=ctx.createGain();g.gain.value=0;o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.05)}catch(e){}}
+  const ready=()=>!!ctx&&ctx.state==='running';
+  function tone(fr,t,d,type,vol,keep){
+    const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=fr;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d+.02);if(!keep)nodes.push(o);
+  }
+  function start(){
+    unlock();if(!ctx)return;stop();
+    const e8=.22,t0=ctx.currentTime+.05,loops=4,len=mel.length*e8;
+    for(let L=0;L<loops;L++){
+      mel.forEach((n,i)=>{if(n)tone(f(n),t0+L*len+i*e8,e8*.9,'triangle',.16)});
+      for(let i=0;i<mel.length/4;i++)tone(f(bas[i%8]),t0+L*len+i*e8*4,e8*3.6,'sine',.22);
+      for(let i=0;i<mel.length/2;i++)tone(2000,t0+L*len+i*e8*2,.03,'square',.015);
+    }
+    const end=t0+loops*len;
+    tone(f(60),end,1.2,'sawtooth',.12);tone(f(55),end+.25,1.4,'sawtooth',.12);
+  }
+  function stop(){nodes.forEach(o=>{try{o.stop()}catch(e){}});nodes=[]}
+  function ding(){if(!ctx)return;const t=ctx.currentTime+.02;tone(f(84),t,.5,'sine',.25);tone(f(88),t+.12,.7,'sine',.25);tone(f(91),t+.24,.9,'sine',.25)}
+  function tick(){if(!ready())return;tone(1400,ctx.currentTime,.04,'square',.05,1)}
+  function fanfare(){if(!ready())return;const t=ctx.currentTime+.02;[67,72,76,79].forEach((n,i)=>tone(f(n),t+i*.12,i===3?1:.2,'triangle',.22,1));tone(f(48),t+.36,1,'sine',.25,1)}
+  return{start,stop,ding,unlock,ready,tick,fanfare};
+})();
+musTxt();
+document.addEventListener('click',()=>{if(mode==='tv'&&!Music.ready()){Music.unlock();setTimeout(()=>{$('lydBtn').hidden=!(mode==='tv'&&musOn&&!Music.ready())},100)}},true);
+$('openTv').addEventListener('click',()=>{
+  let w=null;try{w=window.open(location.pathname+location.search,'jeopardy-tv','width=1280,height=800')}catch(e){}
+  if(!w)$('openTv').textContent='Trykk Ctrl+N og velg Storskjerm i det nye vinduet';
+});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+setMode(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
