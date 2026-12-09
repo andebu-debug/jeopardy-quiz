@@ -73,10 +73,11 @@ h1{display:flex;align-items:center;gap:14px}h1 .logo{width:clamp(52px,7vw,84px);
 <style>
 .splash{display:none}
 body.tv.pre .splash{display:flex;position:fixed;inset:0;z-index:4;flex-direction:column;align-items:center;justify-content:center;gap:1.5vh;text-align:center;padding:4vh 4vw;background:radial-gradient(ellipse at center,#1a36d8,#060a3a 75%)}
-body.tv.pre header,body.tv.pre #board,body.tv.pre .teams{display:none!important}
-.splash img{width:clamp(140px,24vh,300px);height:auto;filter:drop-shadow(0 8px 0 #0008);animation:bob 4s ease-in-out infinite}
-.splash .big{font:400 clamp(80px,17vw,260px)/.95 Anton,sans-serif;color:var(--gold);letter-spacing:.02em;text-shadow:0 8px 0 #000}
-.splash .sub{font:700 clamp(20px,3vw,40px)/1.2 Barlow,sans-serif;color:#c9d0ff}
+body.tv.pre header h1,body.tv.pre #board,body.tv.pre .teams{display:none!important}
+body.tv.pre header{position:fixed;top:0;right:0;z-index:5}
+.splash img{width:clamp(160px,28vh,340px);height:auto;filter:drop-shadow(0 8px 0 #0008);animation:bob 4s ease-in-out infinite}
+.splash .big{font:400 clamp(90px,19vw,300px)/.95 Anton,sans-serif;color:var(--gold);letter-spacing:.015em;text-shadow:.045em .045em 0 #000,0 0 .35em rgba(255,204,46,.45)}
+.splash .sub{font:700 clamp(18px,2.3vw,32px)/1.2 Barlow,sans-serif;color:#c9d0ff;margin-top:1vh}
 .splash .go{margin-top:3vh;font:700 clamp(16px,1.8vw,24px) Barlow,sans-serif;color:#c9d0ff;animation:blink 2s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-10px)}}
 @keyframes blink{50%{opacity:.35}}
@@ -463,8 +464,8 @@ $('resetBtn').addEventListener('click',()=>{
   resetArm=0;b.textContent='Nytt spill';
   act(()=>{st.used={};st.cur=null;st.cols=Array(st.cols.length).fill(null);st.played=[];st.teams.forEach(t=>t.s=0)});
 });
-function setMode(m){mode=MODES.includes(m)?m:'tv';if(mode!=='tv')Music.stop();if(mode==='fasit')$('wov').classList.remove('show');render()}
-document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.m==='tv'?'':b.dataset.m;setMode(b.dataset.m)}));
+function setMode(m){mode=MODES.includes(m)?m:(window.name==='jeopardy-tv'?'tv':'vert');if(mode!=='tv')Music.stop();if(mode==='fasit')$('wov').classList.remove('show');render()}
+document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.m;setMode(b.dataset.m)}));
 addEventListener('hashchange',()=>setMode(location.hash.slice(1)));
 $('fasitAlle').addEventListener('click',()=>{fasitAlle=!fasitAlle;drawFasit()});
 $('copyBtn').addEventListener('click',()=>{
@@ -531,7 +532,7 @@ $('rain').innerHTML=Array.from({length:14},(_,i)=>{
   return `<span style="left:${x.toFixed(1)}%;font-size:${sz.toFixed(0)}px;animation-duration:${d.toFixed(1)}s;animation-delay:${del.toFixed(1)}s;--r:${r.toFixed(0)}deg">⚽</span>`}).join('');
 Music.unlock();
 $('openTv').addEventListener('click',()=>{
-  let w=null;try{w=window.open(location.pathname+location.search,'jeopardy-tv','width=1280,height=800')}catch(e){}
+  let w=null;try{w=window.open(location.pathname+location.search+'#tv','jeopardy-tv','width=1280,height=800')}catch(e){}
   if(!w)$('openTv').textContent='Trykk Ctrl+N og velg Storskjerm i det nye vinduet';
 });
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
