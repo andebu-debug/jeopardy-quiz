@@ -53,17 +53,16 @@ h1{display:flex;align-items:center;gap:14px}h1 .logo{width:clamp(52px,7vw,84px);
     <div class="modes" role="group" aria-label="Visning">
       <button data-m="tv">Storskjerm</button><button data-m="vert">Programleder</button><button data-m="fasit">Fasit</button>
     </div>
-    <button class="btn on" id="musBtn">♪ Musikk: på</button>
+    <button class="btn tvOnly" id="spinTv">🎡 Snurr</button><button class="btn on" id="musBtn">♪ Musikk: på</button>
     <button class="btn" id="resetBtn">Nytt spill</button>
   </div>
 </header>
-<button class="lyd" id="lydBtn" hidden>🔊 Klikk her én gang for å slå på lyden på storskjermen</button>
 <div class="info" id="vertInfo" hidden><b>Programleder-visning.</b> Svaret vises bare her. Åpne samme lenke i et annet vindu, dra det over på TV-en og velg <b>Storskjerm</b>. Snurr hjulet og klikk rutene her, så følger TV-en etter. <button class="btn" id="openTv" style="margin-left:8px">Åpne storskjerm-vindu</button></div>
 <div class="spinbar" id="spinbar"><button class="spinbtn" id="spinBtn">SNURR HJULET</button><span class="spininfo" id="spinInfo"></span></div>
 
 <style>
-.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:6px;background:var(--line);margin:8px max(3vw,12px);border-radius:12px;box-shadow:0 20px 50px #0008}
-.cat{background:var(--tile);display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 6px;min-height:clamp(64px,10vh,96px);font:400 clamp(13px,1.7vw,22px)/1.1 Anton,sans-serif;text-transform:uppercase;letter-spacing:.03em;border-radius:6px;text-shadow:0 2px 0 #000}
+.board{display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));gap:6px;padding:6px;background:var(--line);margin:8px max(3vw,12px);border-radius:12px;box-shadow:0 20px 50px #0008}
+.cat{overflow-wrap:anywhere;background:var(--tile);display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 6px;min-height:clamp(64px,10vh,96px);font:400 clamp(11px,calc(10vw / var(--n,6)),22px)/1.1 Anton,sans-serif;text-transform:uppercase;letter-spacing:.03em;border-radius:6px;text-shadow:0 2px 0 #000}
 .cat.empty{color:#4a5ad8;font-size:clamp(28px,4vw,48px)}
 .tile{background:linear-gradient(#1226c4,var(--tile));border:0;border-radius:6px;min-height:clamp(60px,11vh,110px);color:var(--gold);font:400 clamp(28px,5vw,64px)/1 Anton,sans-serif;text-shadow:0 3px 0 #000;transition:transform .12s}
 .tile:hover{transform:scale(1.04)}
@@ -71,10 +70,32 @@ h1{display:flex;align-items:center;gap:14px}h1 .logo{width:clamp(52px,7vw,84px);
 .tile.off{background:#0b1470;color:#26338f}
 @media(max-width:600px){.board{gap:3px;padding:3px;margin:8px 6px}.cat{font-size:11px;padding:6px 2px}}
 </style>
+<style>
+.splash{display:none}
+body.tv.pre .splash{display:flex;position:fixed;inset:0;z-index:4;flex-direction:column;align-items:center;justify-content:center;gap:1.5vh;text-align:center;padding:4vh 4vw;background:radial-gradient(ellipse at center,#1a36d8,#060a3a 75%)}
+body.tv.pre header,body.tv.pre #board,body.tv.pre .teams{display:none!important}
+.splash img{width:clamp(140px,24vh,300px);height:auto;filter:drop-shadow(0 8px 0 #0008);animation:bob 4s ease-in-out infinite}
+.splash .big{font:400 clamp(80px,17vw,260px)/.95 Anton,sans-serif;color:var(--gold);letter-spacing:.02em;text-shadow:0 8px 0 #000}
+.splash .sub{font:700 clamp(20px,3vw,40px)/1.2 Barlow,sans-serif;color:#c9d0ff}
+.splash .go{margin-top:3vh;font:700 clamp(16px,1.8vw,24px) Barlow,sans-serif;color:#c9d0ff;animation:blink 2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-10px)}}
+@keyframes blink{50%{opacity:.35}}
+.splash>*{position:relative;z-index:1}
+.splash .rain{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.rain span{position:absolute;top:-12vh;line-height:1;opacity:.55;animation:fall linear infinite;filter:drop-shadow(0 4px 4px #0006)}
+@keyframes fall{to{transform:translateY(125vh) rotate(var(--r))}}
+@media (prefers-reduced-motion:reduce){.rain{display:none}}
+</style>
+<div class="splash" id="splash">
+  <div class="rain" id="rain" aria-hidden="true"></div>
+  <img id="splashLogo" alt="Andebu IL">
+  <div class="big">JEOPARDY</div>
+  <div class="sub">⚽ Trener- og laglederfest · Andebu Fotball ⚽</div>
+</div>
 <div class="board" id="board"></div>
 
 <style>
-.lagvalg{display:flex;align-items:center;gap:10px;padding:12px max(3vw,12px) 0;font-weight:700;font-size:18px}
+.lagvalg{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px max(3vw,12px) 0;font-weight:700;font-size:18px}
 .lagvalg select{min-height:44px;font:700 17px Barlow,sans-serif;padding:6px 12px;border-radius:10px;border:2px solid var(--gold);background:#0d1a7a;color:#fff}
 .teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:10px max(3vw,12px) 30px}
 .team{background:#0d1a7a;border:2px solid #2a3bd0;border-radius:12px;padding:10px 12px;display:grid;gap:6px}
@@ -85,7 +106,7 @@ h1{display:flex;align-items:center;gap:14px}h1 .logo{width:clamp(52px,7vw,84px);
 .hint{color:var(--mut);font-size:14px;padding:0 max(3vw,12px) 24px}
 </style>
 <div id="spill">
-  <div class="lagvalg"><label for="antall">Antall lag:</label><select id="antall"></select></div>
+  <div class="lagvalg"><label for="antall">Antall lag:</label><select id="antall"></select><label for="ncat">Kategorier på brettet:</label><select id="ncat"></select></div>
   <div class="teams" id="teams"></div>
   <p class="hint">Snurr hjulet for å trekke en kategori om gangen. Klikk en rute → spørsmål. Klikk igjen (eller mellomrom) → svar. Gi poeng til laget som svarte riktig. Når brettet er ferdig, snurrer du 6 nye kategorier – poengene står.</p>
 </div>
@@ -140,6 +161,21 @@ h1{display:flex;align-items:center;gap:14px}h1 .logo{width:clamp(52px,7vw,84px);
 .wov{position:fixed;inset:0;z-index:6;background:radial-gradient(circle,#1430d0,#03063a);display:none;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:3vh 4vw}
 .wov.show{display:flex}
 .wheelbox{position:relative;width:min(78vmin,700px);aspect-ratio:1}
+/* Storskjerm: bare logo + JEOPARDY, brett/spørsmål og lagenes poeng */
+.tvOnly{display:none}
+body.tv .tvOnly{display:inline-block}
+body.tv .tools{opacity:0;transition:opacity .3s}
+body.tv header:hover .tools,body.tv .tools:focus-within{opacity:1}
+body.tv #spinbar,body.tv #lydBtn,body.tv .lagvalg,body.tv .hint,body.tv #vertInfo{display:none!important}
+body.tv{padding-bottom:var(--sh,120px)}
+body.tv .teams{position:fixed;left:0;right:0;bottom:0;z-index:7;margin:0;padding:10px max(3vw,12px);background:#02052aee;border-top:3px solid var(--gold);grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+body.tv .team{padding:6px 10px;text-align:center;gap:2px}
+body.tv .tname{font:700 clamp(14px,1.5vw,20px)/1.2 Barlow,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.tv .score{font-size:clamp(30px,3.4vw,48px)}
+body.tv .ov,body.tv .wov{top:var(--hh,90px);bottom:var(--sh,120px)}
+body.tv .wheelbox{width:min(58vmin,640px)}
+body.tv .ov .award{display:none!important}
+body.tv .ans:empty::after{content:""}
 .wheelbox canvas{width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 10px #ffcc2e,0 0 0 16px #0b1680,0 25px 60px #000a}
 .pointer{position:absolute;left:50%;top:-22px;transform:translateX(-50%);width:0;height:0;border-left:22px solid transparent;border-right:22px solid transparent;border-top:44px solid #fff;filter:drop-shadow(0 4px 2px #0008);z-index:2}
 .hub{position:absolute;inset:42%;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffcc2e 45%,#b88a00);box-shadow:0 4px 12px #0009;display:grid;place-items:center;font:400 clamp(14px,2.4vmin,22px) Anton,sans-serif;color:#0b1680}
@@ -248,19 +284,21 @@ function drawBoard(){
     if(c==null)return `<button class="tile off" disabled aria-label="Ikke trukket ennå">${p}</button>`;
     return `<button class="tile${u?' used':''}" data-k="${k}" ${u?'aria-disabled="true"':''} aria-label="${esc(CATS[c][0])} for ${p} poeng">${p}</button>`}).join('');
   $('board').innerHTML=h;
-  const left=st.cols.filter(c=>c==null).length,doneAll=left===0&&Object.keys(st.used).length>=30;
+  const N=st.cols.length;$('board').style.setProperty('--n',N);
+  const left=st.cols.filter(c=>c==null).length,doneAll=left===0&&Object.keys(st.used).length>=N*5;
   const b=$('spinBtn');b.hidden=!left&&!doneAll;
-  if(left){b.textContent=`SNURR HJULET (${7-left}/6)`;b.dataset.act='spin';$('spinInfo').textContent=`${pool().length} kategorier igjen i hjulet`}
-  else{b.textContent='NY RUNDE – SNURR 6 NYE';b.dataset.act='new';
-    $('spinInfo').textContent=doneAll?'Brettet er ferdig! Poengene står.':'Alle 6 kategorier er trukket. Lykke til!'}
+  if(left){b.textContent=`SNURR HJULET (${N-left+1}/${N})`;b.dataset.act='spin';$('spinInfo').textContent=`${pool().length} kategorier igjen i hjulet`}
+  else{b.textContent='NY RUNDE – SNURR NYE KATEGORIER';b.dataset.act='new';
+    $('spinInfo').textContent=doneAll?'Brettet er ferdig! Poengene står.':`Alle ${N} kategorier er trukket. Lykke til!`}
 }
 function drawTeams(remote){
   const a=document.activeElement;
   if(remote&&a&&a.tagName==='INPUT'&&$('teams').contains(a)){
     document.querySelectorAll('#teams .score').forEach((el,i)=>{if(st.teams[i])el.textContent=st.teams[i].s});return;
   }
+  if(mode==='tv'){$('teams').innerHTML=st.teams.map(t=>`<div class="team"><div class="tname">${esc(t.n)}</div><span class="score">${t.s}</span></div>`).join('');$('antall').value=st.teams.length;$('ncat').value=st.cols.length;return}
   $('teams').innerHTML=st.teams.map((t,i)=>`<div class="team"><input value="${esc(t.n)}" data-i="${i}" aria-label="Lagnavn"><div class="row"><span class="score">${t.s}</span><span style="flex:1"></span><button class="sm" data-i="${i}" data-d="-1">−1</button><button class="sm" data-i="${i}" data-d="1">+1</button></div></div>`).join('');
-  $('antall').value=st.teams.length;
+  $('antall').value=st.teams.length;$('ncat').value=st.cols.length;
 }
 function fasitHTML(list){
   return list.map(([ci,col])=>`<h2>${esc(CATS[ci][0])}</h2>`+CATS[ci][1].map((x,j)=>
@@ -300,9 +338,10 @@ function render(remote){
   $('board').hidden=f;$('spill').hidden=f;$('spinbar').hidden=f;$('fasit').hidden=!f;
   $('vertInfo').hidden=mode!=='vert';
   $('musBtn').hidden=mode!=='tv';
-  $('lydBtn').hidden=!(mode==='tv'&&musOn&&!Music.ready());
+  document.body.className=mode+(st.cols.every(c=>c==null)&&!st.cur?' pre':'');
   document.querySelectorAll('.modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
   drawBoard();drawTeams(remote);drawFasit();drawOverlay();
+  if(typeof updateTheme==='function')updateTheme();
 }
 
 /* --- lykkehjulet --- */
@@ -320,7 +359,7 @@ function doSpin(){
   act(()=>{st.spin={id:Date.now(),pool:pl,pick,col,jit:Math.random()};st.cols[col]=pl[pick]});
 }
 function newBoard(){
-  act(()=>{st.played=[...new Set([...st.played,...st.cols.filter(c=>c!=null)])];st.cols=[null,null,null,null,null,null];st.used={};st.cur=null});
+  act(()=>{st.played=[...new Set([...st.played,...st.cols.filter(c=>c!=null)])];st.cols=Array(st.cols.length).fill(null);st.used={};st.cur=null});
 }
 const COLS=['#1226c4','#ffcc2e','#0b1680','#e64545','#1a8f5a','#7b3fd1','#ff8a1f','#0f9fd6'];
 function drawWheel(pl,rot){
@@ -345,10 +384,10 @@ function checkSpin(){
   lastSpin=s.id;animateSpin(s);
 }
 function animateSpin(s){
-  spinning=true;clearTimeout(wTimer);
+  spinning=true;clearTimeout(wTimer);if(typeof updateTheme==='function')updateTheme();
   const n=s.pool.length,a=2*Math.PI/n,c=(s.pick+.5+(s.jit-.5)*.6)*a,target=6*2*Math.PI-c,D=5200,t0=performance.now();
   $('wov').classList.add('show');$('wres').textContent='';$('wres').classList.remove('pop');$('wClose').hidden=true;
-  $('wsub').textContent=`Kategori ${s.col+1} av 6`;
+  $('wsub').textContent=`Kategori ${s.col+1} av ${st.cols.length}`;
   let lastSlice=-1;
   const frame=now=>{
     const t=Math.min(1,(now-t0)/D),e=1-Math.pow(1-t,4),rot=target*e;
@@ -384,7 +423,7 @@ $('ov').addEventListener('click',e=>{
     return act(()=>{const g=st.cur.got||{};if(g[i]){delete g[i];st.teams[i].s-=p}else{g[i]=1;st.teams[i].s+=p}st.cur.got=g});
   }
   if(e.target.closest('.award'))return;
-  if(mode==='tv'&&st.cur&&st.cur.step===1)reveal();
+  if(mode==='tv'&&st.cur){if(st.cur.step===1)reveal();else close()}
 });
 $('teams').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||!b.dataset.d)return;
@@ -392,6 +431,20 @@ $('teams').addEventListener('click',e=>{
 });
 $('teams').addEventListener('input',e=>{if(e.target.dataset.i!=null){st.teams[+e.target.dataset.i].n=e.target.value;publish()}});
 $('teams').addEventListener('change',()=>render());
+$('ncat').innerHTML=Array.from({length:10},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
+$('ncat').addEventListener('change',e=>act(()=>{
+  const n=Math.max(1,Math.min(10,+e.target.value));
+  while(st.cols.length<n)st.cols.push(null);
+  for(const k of Object.keys(st.used))if(+k.split('-')[0]>=n)delete st.used[k];
+  if(st.cur&&+st.cur.k.split('-')[0]>=n)st.cur=null;
+  st.cols.length=n;
+}));
+$('spinTv').addEventListener('click',()=>{if($('spinBtn').dataset.act==='new')newBoard();else doSpin()});
+const sizer=new ResizeObserver(()=>{
+  document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');
+  document.documentElement.style.setProperty('--sh',$('teams').offsetHeight+'px');
+});
+sizer.observe(document.querySelector('header'));sizer.observe($('teams'));
 $('antall').innerHTML=Array.from({length:15},(_,i)=>`<option value="${i+1}">${i+1} lag</option>`).join('');
 $('antall').addEventListener('change',e=>act(()=>{
   const n=Math.max(1,Math.min(15,+e.target.value));
@@ -408,7 +461,7 @@ $('resetBtn').addEventListener('click',()=>{
   const b=$('resetBtn');
   if(!resetArm){resetArm=1;b.textContent='Sikker? Klikk igjen';setTimeout(()=>{resetArm=0;b.textContent='Nytt spill'},3000);return}
   resetArm=0;b.textContent='Nytt spill';
-  act(()=>{st.used={};st.cur=null;st.cols=[null,null,null,null,null,null];st.played=[];st.teams.forEach(t=>t.s=0)});
+  act(()=>{st.used={};st.cur=null;st.cols=Array(st.cols.length).fill(null);st.played=[];st.teams.forEach(t=>t.s=0)});
 });
 function setMode(m){mode=MODES.includes(m)?m:'tv';if(mode!=='tv')Music.stop();if(mode==='fasit')$('wov').classList.remove('show');render()}
 document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.m==='tv'?'':b.dataset.m;setMode(b.dataset.m)}));
@@ -423,7 +476,6 @@ let musOn=true;
 try{musOn=localStorage.getItem(KEY+'-mus')!=='0'}catch(e){}
 const musTxt=()=>{$('musBtn').textContent='♪ Musikk: '+(musOn?'på':'av');$('musBtn').classList.toggle('on',musOn)};
 $('musBtn').addEventListener('click',()=>{musOn=!musOn;try{localStorage.setItem(KEY+'-mus',musOn?'1':'0')}catch(e){}musTxt();if(!musOn)Music.stop();render()});
-$('lydBtn').addEventListener('click',()=>{Music.unlock();render()});
 
 /* --- musikk (spilles bare i storskjerm-vinduet) --- */
 function music(prev,cur){
@@ -463,7 +515,21 @@ const Music=(()=>{
   return{start,stop,ding,unlock,ready,tick,fanfare};
 })();
 musTxt();
-document.addEventListener('click',()=>{if(mode==='tv'&&!Music.ready()){Music.unlock();setTimeout(()=>{$('lydBtn').hidden=!(mode==='tv'&&musOn&&!Music.ready())},100)}},true);
+/* Startmusikk: spilles i loop på storskjermen før første kategori er trukket */
+const theme=new Audio('tema.mp3');theme.loop=true;theme.preload='auto';
+function updateTheme(){
+  const pre=st.cols.every(c=>c==null)&&!st.cur&&!spinning;
+  if(mode==='tv'&&musOn&&pre){if(theme.paused){const p=theme.play();if(p)p.catch(()=>{})}}
+  else if(!theme.paused){theme.pause();theme.currentTime=0}
+}
+/* Lyd er på som standard. Nettleseren kan kreve ett klikk/tastetrykk før lyd tillates – da starter den automatisk ved første berøring. */
+const wake=()=>{if(mode==='tv'){Music.unlock();updateTheme()}};
+['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,wake,true));
+$('splashLogo').src=document.querySelector('h1 .logo').src;
+$('rain').innerHTML=Array.from({length:14},(_,i)=>{
+  const x=(i*7.3+Math.random()*5)%100,sz=26+Math.random()*34,d=9+Math.random()*9,del=-Math.random()*d,r=(Math.random()<.5?-1:1)*(180+Math.random()*360);
+  return `<span style="left:${x.toFixed(1)}%;font-size:${sz.toFixed(0)}px;animation-duration:${d.toFixed(1)}s;animation-delay:${del.toFixed(1)}s;--r:${r.toFixed(0)}deg">⚽</span>`}).join('');
+Music.unlock();
 $('openTv').addEventListener('click',()=>{
   let w=null;try{w=window.open(location.pathname+location.search,'jeopardy-tv','width=1280,height=800')}catch(e){}
   if(!w)$('openTv').textContent='Trykk Ctrl+N og velg Storskjerm i det nye vinduet';
